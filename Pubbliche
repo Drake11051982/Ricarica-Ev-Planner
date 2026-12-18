@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ricarica EV Planner — Colonnine Pubbliche</title>
+  <style>
+    :root {
+      --bg: #0b1118;
+      --card: #121a24;
+      --card-2: #182230;
+      --input-bg: #1c2736;
+      --border: #253346;
+      --text: #eef3f8;
+      --muted: #8fa1b6;
+      --green: #1fd18b;
+      --blue: #2f8fff;
+      --amber: #f5b935;
+      --red: #ff4d4f;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+      padding-bottom: 36px;
+    }
+
+    .app {
+      max-width: 460px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 5px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.94rem;
+      padding: 11px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--input-bg);
+      color: var(--green);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .card.result-card {
+      border: 1.5px solid var(--green);
+      background: linear-gradient(180deg, rgba(31, 209, 139, 0.08) 0%, var(--card) 55%);
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    input[type="number"],
+    input[type="time"],
+    input[type="text"],
+    select {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 13px;
+      font-size: 1rem;
+      font-weight: 500;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--blue);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .mt-12 { margin-top: 12px; }
+    .mt-14 { margin-top: 14px; }
+
+    /* Dual SOC Sliders + Bar */
+    .soc-bar-wrap {
+      margin: 10px 0 8px;
+      height: 12px;
+      background: var(--input-bg);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .soc-fill-current {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.1s ease;
+    }
+
+    .soc-fill-delta {
+      height: 100%;
+      background: var(--blue);
+      transition: width 0.1s ease;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #2b3a4f;
+      border-radius: 999px;
+      outline: none;
+      margin: 6px 0;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--green);
+      cursor: pointer;
+      border: 2px solid #0b1118;
+    }
+
+    input[type="range"].blue-thumb::-webkit-slider-thumb {
+      background: var(--blue);
+    }
+
+    .soc-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .soc-footer strong { color: var(--text); }
+
+    /* Preset Pills (Amperaggio / Potenza) */
+    .pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .pill {
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .pill span {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .pill.active {
+      border: 1.5px solid var(--amber);
+      color: var(--amber);
+      background: rgba(245, 185, 53, 0.1);
+    }
+
+    .pill.active span { color: var(--amber); }
+
+    /* Results */
+    .result-eyebrow {
+      text-align: center;
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .result-time {
+      text-align: center;
+      font-size: 2.3rem;
+      font-weight: 800;
+      margin: 6px 0 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 12px;
+    }
+
+    .stat-box .s-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-box .s-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .c-green { color: var(--green); }
+    .c-blue { color: var(--blue); }
+    .c-amber { color: var(--amber); }
+    .c-red { color: var(--red); }
+
+    /* Donut */
+    .donut-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 8px 0 14px;
+    }
+
+    .donut {
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .donut::after {
+      content: "";
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: var(--card);
+    }
+
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .save-btn {
+      width: 100%;
+      background: var(--green);
+      color: #062116;
+      border: none;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .save-btn:active { transform: scale(0.99); }
+
+    /* Calendar */
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .cal-nav {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .cal-month {
+      font-size: 1.1rem;
+      font-weight: 800;
+      text-transform: capitalize;
+    }
+
+    .cal-weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .cal-weekdays div {
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 6px;
+    }
+
+    .cal-day {
+      aspect-ratio: 1 / 1.05;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .cal-day.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+
+    .cal-day.today {
+      border-color: var(--blue);
+      box-shadow: inset 0 0 0 1px var(--blue);
+    }
+
+    .cal-day.selected {
+      background: rgba(47, 143, 255, 0.16);
+      border-color: var(--blue);
+    }
+
+    .day-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      align-self: center;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+    }
+
+    .history-item small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.76rem;
+      margin-top: 2px;
+    }
+
+    .del-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 77, 79, 0.35);
+      color: var(--red);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 12px 0;
+    }
+
+    .hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tabCalcBtn">⚡ Calcolatore</button>
+      <button class="tab-btn" id="tabCalBtn">📅 Calendario &amp; Costi</button>
+    </div>
+
+    <!-- CALCOLATORE -->
+    <div id="viewCalc">
+      <!-- Batteria Veicolo -->
+      <section class="card">
+        <h2 class="card-title">🔋 Batteria Veicolo</h2>
+        <label class="label" for="batteryKwh">Capacità Batteria (kWh)</label>
+        <input type="number" id="batteryKwh" value="18.4" min="5" max="200" step="0.1" />
+
+        <div class="label-row mt-14">
+          <span>Carica Attuale: <strong class="c-green" id="lblSocStart">52%</strong></span>
+          <span>Carica Desiderata: <strong class="c-blue" id="lblSocTarget">80%</strong></span>
+        </div>
+
+        <input type="range" id="socStart" min="0" max="99" value="52" />
+        <input type="range" id="socTarget" class="blue-thumb" min="1" max="100" value="80" />
+
+        <div class="soc-bar-wrap">
+          <div class="soc-fill-current" id="barCurrent" style="width:52%"></div>
+          <div class="soc-fill-delta" id="barDelta" style="width:28%"></div>
+        </div>
+
+        <div class="soc-footer">
+          <span>Attuale: <strong id="lblKwhCurrent">9.57 kWh</strong></span>
+          <span>Mancante: <strong id="lblKwhMissing">5.15 kWh</strong></span>
+        </div>
+      </section>
+
+      <!-- Parametri di Carica (Colonnine Pubbliche) -->
+      <section class="card mt-14">
+        <h2 class="card-title">⚡ Colonnina Pubblica</h2>
+
+        <div class="label-row">
+          <span class="label" style="margin:0">Preset Potenza / Colonnina</span>
+          <strong class="c-amber" id="lblPresetPower">11.0 kW</strong>
+        </div>
+
+        <div class="pills" id="presetPills">
+          <button type="button" class="pill" data-v="230" data-f="1" data-a="16" data-loss="11">3.7 kW<span>AC 230V · 16A</span></button>
+          <button type="button" class="pill" data-v="230" data-f="1" data-a="32" data-loss="10">7.4 kW<span>AC 230V · 32A</span></button>
+          <button type="button" class="pill active" data-v="400" data-f="3" data-a="16" data-loss="9">11 kW<span>AC 400V · 3F</span></button>
+          <button type="button" class="pill" data-v="400" data-f="3" data-a="32" data-loss="8">22 kW<span>AC 400V · 3F</span></button>
+          <button type="button" class="pill" data-v="400" data-f="0" data-a="125" data-loss="7">50 kW<span>DC 400V · 125A</span></button>
+          <button type="button" class="pill" data-v="800" data-f="0" data-a="187.5" data-loss="6">150 kW<span>DC 800V · HPC</span></button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="label" for="voltage">Tensione</label>
+            <select id="voltage">
+              <option value="230">230 V (AC Pubblica)</option>
+              <option value="400" selected>400 V (Trifase / DC)</option>
+              <option value="500">500 V (DC Fast)</option>
+              <option value="800">800 V (DC Ultra-Fast)</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="phases">Tipo / Fasi</label>
+            <select id="phases">
+              <option value="1">Monofase AC (1x)</option>
+              <option value="3" selected>Trifase AC (3x)</option>
+              <option value="0">Continua DC</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-12">
+          <div>
+            <label class="label" for="amps">Amperaggio (A)</label>
+            <input type="number" id="amps" value="16" min="6" max="600" step="1" />
+          </div>
+          <div>
+            <label class="label" for="carMaxKw">Limite Auto (kW)</label>
+            <input type="number" id="carMaxKw" value="11" min="1" max="350" step="0.5" />
+          </div>
+        </div>
+
+        <div class="label-row mt-14">
+          <span class="label" style="margin:0">Dispersione AC/DC (%)</span>
+          <strong class="c-red" id="lblLoss">9% perdita</strong>
+        </div>
+        <input type="range" id="lossPct" min="0" max="25" value="9" />
+        <div class="hint" id="powerHint">Potenza effettiva = min(colonnina, limite auto).</div>
+      </section>
+
+      <!-- Prezzo, Orario & Percorso -->
+      <section class="card mt-14">
+        <h2 class="card-title">💵 Prezzo, Orario &amp; Percorso</h2>
+        <div class="grid-2">
+          <div>
+            <label class="label" for="priceKwh">Prezzo (€/kWh)</label>
+            <input type="number" id="priceKwh" value="0.65" min="0" max="3" step="0.01" />
+          </div>
+          <div>
+            <label class="label" for="startTime">Ora Inizio Ricarica</label>
+            <input type="time" id="startTime" value="00:00" />
+          </div>
+        </div>
+        <div class="grid-2 mt-12">
+          <div>
+            <label class="label" for="feeStart">Costo Avvio (€)</label>
+            <input type="number" id="feeStart" value="0" min="0" max="10" step="0.05" />
+          </div>
+          <div>
+            <label class="label" for="kmDriven">Km ultima ricarica</label>
+            <input type="number" id="kmDriven" placeholder="es. 150" min="0" max="2000" step="1" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Risultato -->
+      <section class="card result-card mt-14">
+        <div class="result-eyebrow">Tempo stimato di ricarica</div>
+        <div class="result-time" id="outTime">--</div>
+
+        <div class="grid-2">
+          <div class="stat-box">
+            <div class="s-label">Potenza Erogata</div>
+            <div class="s-val c-green" id="outPower">0.00 kW</div>
+          </div>
+          <div class="stat-box">
+            <div class="s-label">Energia dalla Rete</div>
+            <div class="s-val c-blue" id="outGridKwh">0.00 kWh</div>
+          </div>
+          <div class="stat-box">
+            <div class="s-label">Ora Completamento</div>
+            <div class="s-val c-amber" id="outEndTime">--:--</div>
+          </div>
+          <div class="stat-box">
+            <div class="s-label">Costo Totale</div>
+            <div class="s-val c-green" id="outCost">€ 0.00</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ripartizione Energia -->
+      <section class="card mt-14">
+        <h2 class="card-title">📊 Ripartizione Energia</h2>
+        <div class="donut-wrap">
+          <div class="donut" id="donutChart"></div>
+        </div>
+        <div class="legend">
+          <div class="legend-item c-green">
+            <span class="dot" style="background: var(--green)"></span>
+            <span id="legUseful">Utile (0.0 kWh)</span>
+          </div>
+          <div class="legend-item c-red">
+            <span class="dot" style="background: var(--red)"></span>
+            <span id="legLoss">Dispersione (0.0 kWh)</span>
+          </div>
+        </div>
+        <button class="save-btn" id="saveTodayBtn">+ Salvataggio Rapido Oggi</button>
+      </section>
+    </div>
+
+    <!-- CALENDARIO & COSTI -->
+    <div id="viewCal" class="hidden">
+      <section class="card">
+        <div class="cal-header">
+          <button class="cal-nav" id="prevMonthBtn">◀</button>
+          <div class="cal-month" id="calMonthTitle">Dicembre 2026</div>
+          <button class="cal-nav" id="nextMonthBtn">▶</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="stat-box">
+            <div class="s-label">Spesa Mese</div>
+            <div class="s-val c-green" id="mCost">€ 0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="s-label">Energia Mese</div>
+            <div class="s-val c-blue" id="mKwh">0.0 kWh</div>
+          </div>
+          <div class="stat-box">
+            <div class="s-label">Km Percorsi Mese</div>
+            <div class="s-val c-amber" id="mKm">0 km</div>
+          </div>
+          <div class="stat-box">
+            <div class="s-label">Costo al Km</div>
+            <div class="s-val c-green" id="mCostKm">€ 0.000/km</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card mt-14">
+        <div class="cal-weekdays">
+          <div>L</div><div>M</div><div>M</div><div>G</div><div>V</div><div>S</div><div>D</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </section>
+
+      <section class="card mt-14">
+        <h2 class="card-title">📋 Storico Ricariche Mese</h2>
+        <div class="history-list" id="historyList"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ev_public_planner_sessions_v1";
+    const $ = (id) => document.getElementById(id);
+
+    let sessions = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let viewDate = new Date();
+    let selectedIso = toIso(new Date());
+
+    function toIso(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    // Tabs
+    $("tabCalcBtn").addEventListener("click", () => {
+      $("tabCalcBtn").classList.add("active");
+      $("tabCalBtn").classList.remove("active");
+      $("viewCalc").classList.remove("hidden");
+      $("viewCal").classList.add("hidden");
+    });
+
+    $("tabCalBtn").addEventListener("click", () => {
+      $("tabCalBtn").classList.add("active");
+      $("tabCalcBtn").classList.remove("active");
+      $("viewCal").classList.remove("hidden");
+      $("viewCalc").classList.add("hidden");
+      renderCalendar();
+    });
+
+    // Presets
+    document.querySelectorAll("#presetPills .pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#presetPills .pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        $("voltage").value = btn.dataset.v;
+        $("phases").value = btn.dataset.f;
+        $("amps").value = btn.dataset.a;
+        $("lossPct").value = btn.dataset.loss;
+        calc();
+      });
+    });
+
+    // Calcolo principale
+    function calc() {
+      const bat = Math.max(1, parseFloat($("batteryKwh").value) || 18.4);
+      let s0 = parseInt($("socStart").value, 10);
+      let s1 = parseInt($("socTarget").value, 10);
+      if (s1 <= s0) {
+        s1 = Math.min(100, s0 + 1);
+        $("socTarget").value = s1;
+      }
+
+      const currentKwh = (bat * s0) / 100;
+      const missingKwh = (bat * (s1 - s0)) / 100;
+
+      $("lblSocStart").textContent = `${s0}%`;
+      $("lblSocTarget").textContent = `${s1}%`;
+      $("barCurrent").style.width = `${s0}%`;
+      $("barDelta").style.width = `${s1 - s0}%`;
+      $("lblKwhCurrent").textContent = `${currentKwh.toFixed(2)} kWh`;
+      $("lblKwhMissing").textContent = `${missingKwh.toFixed(2)} kWh`;
+
+      const v = parseFloat($("voltage").value) || 400;
+      const phases = parseInt($("phases").value, 10);
+      const amps = Math.max(1, parseFloat($("amps").value) || 16);
+      const carMaxKw = Math.max(0.5, parseFloat($("carMaxKw").value) || 11);
+      const lossPct = parseFloat($("lossPct").value) || 0;
+      $("lblLoss").textContent = `${lossPct}% perdita`;
+
+      let rawKw = 0;
+      if (phases === 1) rawKw = (v * amps) / 1000;
+      else if (phases === 3) rawKw = (Math.sqrt(3) * v * amps) / 1000;
+      else rawKw = (v * amps) / 1000; // DC
+
+      const effKw = Math.max(0.1, Math.min(rawKw, carMaxKw));
+      $("lblPresetPower").textContent = `${rawKw.toFixed(1)} kW`;
+      $("powerHint").textContent =
+        rawKw > carMaxKw
+          ? `Colonnina da ${rawKw.toFixed(1)} kW limitata dal veicolo a ${carMaxKw.toFixed(1)} kW.`
+          : `Potenza colonnina (${v}V): ${rawKw.toFixed(1)} kW effettivi.`;
+
+      const eff = Math.max(0.5, 1 - lossPct / 100);
+      const gridKwh = missingKwh / eff;
+      const lostKwh = gridKwh - missingKwh;
+
+      const totalMinutes = Math.round((gridKwh / effKw) * 60);
+      const h = Math.floor(totalMinutes / 60);
+      const m = totalMinutes % 60;
+      const timeStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
+
+      const startParts = ($("startTime").value || "00:00").split(":");
+      const startTotal = parseInt(startParts[0], 10) * 60 + parseInt(startParts[1], 10);
+      const endTotal = (startTotal + totalMinutes) % 1440;
+      const endH = String(Math.floor(endTotal / 60)).padStart(2, "0");
+      const endM = String(endTotal % 60).padStart(2, "0");
+
+      const priceKwh = Math.max(0, parseFloat($("priceKwh").value) || 0);
+      const feeStart = Math.max(0, parseFloat($("feeStart").value) || 0);
+      const cost = gridKwh * priceKwh + feeStart;
+
+      $("outTime").textContent = timeStr;
+      $("outPower").textContent = `${effKw.toFixed(2)} kW`;
+      $("outGridKwh").textContent = `${gridKwh.toFixed(2)} kWh`;
+      $("outEndTime").textContent = `${endH}:${endM}`;
+      $("outCost").textContent = `€ ${cost.toFixed(2)}`;
+
+      const usefulPct = gridKwh > 0 ? (missingKwh / gridKwh) * 100 : 100;
+      $("donutChart").style.background = `conic-gradient(var(--green) 0% ${usefulPct}%, var(--red) ${usefulPct}% 100%)`;
+      $("legUseful").textContent = `Utile (${missingKwh.toFixed(1)} kWh)`;
+      $("legLoss").textContent = `Dispersione (${lostKwh.toFixed(1)} kWh)`;
+
+      return {
+        date: toIso(new Date()),
+        voltage: v,
+        phases,
+        powerKw: effKw,
+        gridKwh,
+        cost,
+        km: parseFloat($("kmDriven").value) || 0,
+        socRange: `${s0}% → ${s1}%`
+      };
+    }
+
+    [
+      "batteryKwh", "socStart", "socTarget", "voltage", "phases",
+      "amps", "carMaxKw", "lossPct", "priceKwh", "startTime", "feeStart", "kmDriven"
+    ].forEach((id) => $(id).addEventListener("input", calc));
+
+    // Salvataggio Rapido Oggi
+    $("saveTodayBtn").addEventListener("click", () => {
+      const data = calc();
+      sessions.unshift({ id: Date.now(), ...data });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+      const orig = $("saveTodayBtn").textContent;
+      $("saveTodayBtn").textContent = "✓ Salvato nel calendario!";
+      setTimeout(() => ($("saveTodayBtn").textContent = orig), 1400);
+    });
+
+    // Calendario
+    $("prevMonthBtn").addEventListener("click", () => {
+      viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
+      renderCalendar();
+    });
+
+    $("nextMonthBtn").addEventListener("click", () => {
+      viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+      renderCalendar();
+    });
+
+    function renderCalendar() {
+      const year = viewDate.getFullYear();
+      const month = viewDate.getMonth();
+      const monthName = viewDate.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+      $("calMonthTitle").textContent = monthName;
+
+      const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+      const monthSessions = sessions.filter((s) => s.date.startsWith(prefix));
+
+      const totalCost = monthSessions.reduce((a, b) => a + b.cost, 0);
+      const totalKwh = monthSessions.reduce((a, b) => a + b.gridKwh, 0);
+      const totalKm = monthSessions.reduce((a, b) => a + b.km, 0);
+      const costKm = totalKm > 0 ? totalCost / totalKm : 0;
+
+      $("mCost").textContent = `€ ${totalCost.toFixed(2)}`;
+      $("mKwh").textContent = `${totalKwh.toFixed(1)} kWh`;
+      $("mKm").textContent = `${Math.round(totalKm)} km`;
+      $("mCostKm").textContent = `€ ${costKm.toFixed(3)}/km`;
+
+      const grid = $("calGrid");
+      grid.innerHTML = "";
+      const firstDay = new Date(year, month, 1);
+      const offset = (firstDay.getDay() + 6) % 7; // Lunedì = 0
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayIso = toIso(new Date());
+
+      for (let i = 0; i < offset; i++) {
+        const empty = document.createElement("div");
+        empty.className = "cal-day empty";
+        grid.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${prefix}-${String(d).padStart(2, "0")}`;
+        const cell = document.createElement("div");
+        cell.className = "cal-day";
+        if (iso === todayIso) cell.classList.add("today");
+        if (iso === selectedIso) cell.classList.add("selected");
+        cell.innerHTML = `<span>${d}</span>`;
+        if (monthSessions.some((s) => s.date === iso)) {
+          cell.innerHTML += `<span class="day-dot"></span>`;
+        }
+        cell.addEventListener("click", () => {
+          selectedIso = iso;
+          renderCalendar();
+        });
+        grid.appendChild(cell);
+      }
+
+      const list = $("historyList");
+      if (monthSessions.length === 0) {
+        list.innerHTML = `<div class="empty-msg">Nessuna ricarica registrata questo mese.</div>`;
+        return;
+      }
+
+      list.innerHTML = monthSessions
+        .map((s) => {
+          const typeLbl = s.phases === 0 ? "DC" : s.phases === 3 ? "AC 3F" : "AC 1F";
+          return `
+            <div class="history-item">
+              <div>
+                <strong>${s.date.split("-").reverse().join("/")} · ${typeLbl} ${s.voltage}V (${s.powerKw.toFixed(1)} kW)</strong>
+                <small>${s.socRange} · ${s.gridKwh.toFixed(2)} kWh${s.km > 0 ? ` · ${s.km} km` : ""}</small>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <strong class="c-green">€ ${s.cost.toFixed(2)}</strong>
+                <button class="del-btn" data-id="${s.id}">✕</button>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      list.querySelectorAll(".del-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.dataset.id);
+          sessions = sessions.filter((s) => s.id !== id);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+          renderCalendar();
+        });
+      });
+    }
+
+    calc();
+  </script>
+</body>
+</html>
